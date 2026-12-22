@@ -23,7 +23,7 @@
     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="6">
       <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="#FF8D7A" />
       <TextBlock TextWrapping="Wrap" Foreground="#9AABBD" FontSize="13"
-                 Text="Save the LED module settings on the MRV416 once with NovaLCT. This player talks to the card over the laptop Ethernet cable. Built-in card patterns can light the panel. An image or a video stays in the preview, because the live picture format is the one a sending card uses." />
+                 Text="Save the LED module settings on the MRV416 once with NovaLCT, using a NovaStar sending card. NovaStar marks Nosending Mode as unavailable on the MRV416, so a laptop cable can show a gigabit link while Discover gets no reply. Built-in card patterns need a card that answers. An image or a video stays in the preview, because the live picture format is the one a sending card uses." />
     </StackPanel>
 
     <Grid>
@@ -38,7 +38,7 @@
         <StackPanel Spacing="10">
           <TextBlock Text="1. Connect" FontSize="16" FontWeight="SemiBold" />
           <TextBlock TextWrapping="Wrap" Foreground="#9AABBD" FontSize="13"
-                     Text="Use a gigabit port or a USB gigabit adapter. Plug the cable straight into the MRV416, then choose that same adapter. The list shows the link speed." />
+                     Text="Use a gigabit port or a USB gigabit adapter. The list shows the link speed. An MRV416 brings that link up for a sending card. NovaStar marks Nosending Mode as unavailable on this card." />
           <TextBlock Text="Ethernet port" Foreground="#9AABBD" />
           <ComboBox x:Name="InterfaceBox" HorizontalAlignment="Stretch" />
           <Button Content="Refresh ports" HorizontalAlignment="Stretch" Click="OnRefreshPorts" />

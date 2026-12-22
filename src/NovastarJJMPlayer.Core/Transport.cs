@@ -223,7 +223,11 @@ public static class FrameTransport
         if (KnownSpeed(link.SpeedBits) && link.SpeedBits < 1_000_000_000)
             return $"{link.Summary} The MRV416 needs a 1.0 Gbps link. Use a gigabit port or a USB gigabit adapter.";
         if (replies == 0 && rawPackets == 0)
+        {
+            if (link.Found && link.Up && KnownSpeed(link.SpeedBits) && link.SpeedBits >= 1_000_000_000)
+                return $"{link.Summary} No reply came back from the receiving card. The player asked the first card on sender 0, port 0. NovaStar marks Nosending Mode as available on the MRV328 and MRV336, and unavailable on the MRV416. A gigabit link can come up while the MRV416 stays silent to a laptop. Use a NovaStar sending card between this computer and the MRV416.";
             return $"{link.Summary} No reply came back from the receiving card. The player asked the first card on sender 0, port 0. Choose the USB or laptop adapter the cable is plugged into. On an MRV416, the green light flashes every 3 seconds when the cable is not linked, and three times every half second when the cable is linked and no picture is arriving. The MRV416 specification lists the Ethernet ports as the link to a sending card, so a card that stays silent needs that sender.";
+        }
         if (replies == 0)
             return $"{link.Summary} The adapter received {rawPackets} packet(s), and none were a NovaStar receiving-card reply. Choose the adapter connected to the card and try Discover again.";
         return $"{link.Summary} The card answered {replies} time(s), but the reply did not contain the card identity. Try Discover again.";

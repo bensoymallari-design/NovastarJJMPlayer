@@ -41,6 +41,16 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void NoCardMessageNamesMissingNosendingModeOnAGigabitLink()
+    {
+        var message = FrameTransport.NoCardMessage(0, 0, new LinkStatus(true, true, 1_000_000_000, "Ethernet"));
+        Assert.Contains("1000 Mb/s", message);
+        Assert.Contains("MRV416", message);
+        Assert.Contains("Nosending Mode", message);
+        Assert.Contains("sending card", message);
+    }
+
+    [Fact]
     public void NoCardMessageNamesADownAdapter()
     {
         var message = FrameTransport.NoCardMessage(0, 0, new LinkStatus(true, false, 0, "Ethernet 2"));
