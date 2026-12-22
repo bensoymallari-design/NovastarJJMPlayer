@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NovastarJJMPlayer.Core/NovastarJJMPlayer.Core.csproj" />
+    <Project Path="src/NovastarJJMPlayer/NovastarJJMPlayer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NovastarJJMPlayer.Tests/NovastarJJMPlayer.Tests.csproj" />
+  </Folder>
+</Solution>

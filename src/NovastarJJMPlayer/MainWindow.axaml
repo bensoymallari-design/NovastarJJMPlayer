@@ -1,0 +1,152 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:NovastarJJMPlayer"
+        x:Class="NovastarJJMPlayer.MainWindow"
+        Title="NovastarJJMPlayer"
+        Width="1180"
+        Height="820"
+        MinWidth="860"
+        MinHeight="640"
+        Background="#10141A"
+        Foreground="#E7EEF7">
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="RECEIVING CARD PLAYER" Foreground="#F0B429" FontSize="12" LetterSpacing="1.4" />
+        <TextBlock Text="NovastarJJMPlayer" FontSize="28" FontWeight="SemiBold" />
+      </StackPanel>
+      <Border x:Name="StatusPill" Margin="18,8,0,0" Padding="12,6" CornerRadius="14" BorderBrush="#2C3848" BorderThickness="1" VerticalAlignment="Center">
+        <TextBlock x:Name="StatusText" Text="Not connected" Foreground="#9AABBD" />
+      </Border>
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="6">
+      <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="#FF8D7A" />
+      <TextBlock TextWrapping="Wrap" Foreground="#9AABBD" FontSize="13"
+                 Text="Save the LED module settings on the MRV416 once with NovaLCT. This player talks to the card over the laptop Ethernet cable. Built-in card patterns can light the panel. An image or a video stays in the preview, because the live picture format is the one a sending card uses." />
+    </StackPanel>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="280" MinWidth="220" />
+        <ColumnDefinition Width="8" />
+        <ColumnDefinition Width="*" MinWidth="280" />
+        <ColumnDefinition Width="8" />
+        <ColumnDefinition Width="320" MinWidth="260" />
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" Background="#1A212B" CornerRadius="16" Padding="16" BorderBrush="#2C3848" BorderThickness="1">
+        <StackPanel Spacing="10">
+          <TextBlock Text="1. Connect" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" Foreground="#9AABBD" FontSize="13"
+                     Text="Use a gigabit port or a USB gigabit adapter. Plug the cable straight into the MRV416, then choose that same adapter. The list shows the link speed." />
+          <TextBlock Text="Ethernet port" Foreground="#9AABBD" />
+          <ComboBox x:Name="InterfaceBox" HorizontalAlignment="Stretch" />
+          <Button Content="Refresh ports" HorizontalAlignment="Stretch" Click="OnRefreshPorts" />
+          <Button x:Name="DiscoverButton" Content="Discover card" HorizontalAlignment="Stretch" Background="#F0B429" Foreground="#1A1404" FontWeight="SemiBold" Click="OnDiscover" />
+          <Button Content="Practice without a card" HorizontalAlignment="Stretch" Click="OnPractice" />
+          <TextBlock x:Name="CardList" TextWrapping="Wrap" Foreground="#9AABBD" />
+        </StackPanel>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Width="8" Background="#3D4C60" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+
+      <Border Grid.Column="2" Background="#1A212B" CornerRadius="16" Padding="16" BorderBrush="#2C3848" BorderThickness="1">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+            <TextBlock Text="Panel preview" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="SourceText" Grid.Column="1" Text="Idle" Foreground="#9AABBD" />
+          </Grid>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Spacing="4">
+            <TextBlock x:Name="FrameMeta" Foreground="#9AABBD" Text="128 × 64 · 0 frames sent" />
+            <TextBlock x:Name="LayoutHint" Foreground="#9AABBD" FontSize="12" TextWrapping="Wrap"
+                       Text="Drag a side edge to resize this preview. Open an image or video, then drag it to move and drag a handle to resize. Edges and the center snap, and guide lines show the alignment." />
+          </StackPanel>
+          <Border Background="#0C1016" CornerRadius="12" Padding="8">
+            <local:PanelPreview x:Name="PreviewSurface" />
+          </Border>
+        </DockPanel>
+      </Border>
+
+      <GridSplitter Grid.Column="3" Width="8" Background="#3D4C60" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+
+      <Border Grid.Column="4" Background="#1A212B" CornerRadius="16" Padding="16" BorderBrush="#2C3848" BorderThickness="1">
+        <ScrollViewer>
+          <StackPanel Spacing="8">
+            <TextBlock Text="2. Show something" FontSize="16" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <StackPanel>
+                <TextBlock Text="Width" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="WidthBox" Minimum="1" Maximum="512" Value="128" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Height" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="HeightBox" Minimum="1" Maximum="512" Value="64" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="Color order" Foreground="#9AABBD" />
+            <ComboBox x:Name="ColorBox" HorizontalAlignment="Stretch" SelectedIndex="0">
+              <ComboBoxItem>RGB</ComboBoxItem>
+              <ComboBoxItem>BGR</ComboBoxItem>
+              <ComboBoxItem>GRB</ComboBoxItem>
+              <ComboBoxItem>RBG</ComboBoxItem>
+              <ComboBoxItem>GBR</ComboBoxItem>
+              <ComboBoxItem>BRG</ComboBoxItem>
+            </ComboBox>
+            <TextBlock Text="Refresh" Foreground="#9AABBD" />
+            <ComboBox x:Name="FpsBox" HorizontalAlignment="Stretch" SelectedIndex="1">
+              <ComboBoxItem>10</ComboBoxItem>
+              <ComboBoxItem>20</ComboBoxItem>
+              <ComboBoxItem>30</ComboBoxItem>
+              <ComboBoxItem>40</ComboBoxItem>
+            </ComboBox>
+            <TextBlock x:Name="BrightnessLabel" Text="Brightness 180" Foreground="#9AABBD" />
+            <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="255" Value="180" />
+            <WrapPanel>
+              <Button Content="Red" Margin="0,0,6,6" Click="OnPattern" Tag="red" />
+              <Button Content="Green" Margin="0,0,6,6" Click="OnPattern" Tag="green" />
+              <Button Content="Blue" Margin="0,0,6,6" Click="OnPattern" Tag="blue" />
+              <Button Content="White" Margin="0,0,6,6" Click="OnPattern" Tag="white" />
+              <Button Content="Bars" Margin="0,0,6,6" Click="OnPattern" Tag="bars" />
+              <Button Content="Grid" Margin="0,0,6,6" Click="OnPattern" Tag="grid" />
+              <Button Content="Fade" Margin="0,0,6,6" Click="OnPattern" Tag="gradient" />
+              <Button Content="Checker" Margin="0,0,6,6" Click="OnPattern" Tag="checker" />
+            </WrapPanel>
+            <TextBlock Text="Fit" Foreground="#9AABBD" />
+            <ComboBox x:Name="FitBox" HorizontalAlignment="Stretch" SelectedIndex="1">
+              <ComboBoxItem Tag="contain">Fit inside the panel</ComboBoxItem>
+              <ComboBoxItem Tag="cover">Fill and crop</ComboBoxItem>
+              <ComboBoxItem Tag="stretch">Stretch</ComboBoxItem>
+            </ComboBox>
+            <CheckBox x:Name="SnapBox" Content="Auto snap and guide lines" IsChecked="True" />
+            <TextBlock Text="Picture on the panel" Foreground="#9AABBD" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+              <StackPanel>
+                <TextBlock Text="X" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="MediaXBox" Minimum="0" Maximum="512" Value="0" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Y" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="MediaYBox" Minimum="0" Maximum="512" Value="0" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                <TextBlock Text="Picture width" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="MediaWidthBox" Minimum="1" Maximum="512" Value="128" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                <TextBlock Text="Picture height" Foreground="#9AABBD" />
+                <NumericUpDown x:Name="MediaHeightBox" Minimum="1" Maximum="512" Value="64" />
+              </StackPanel>
+            </Grid>
+            <CheckBox x:Name="LoopBox" Content="Loop video" IsChecked="True" />
+            <Button Content="Open image" HorizontalAlignment="Stretch" Click="OnOpenImage" />
+            <Button Content="Open video" HorizontalAlignment="Stretch" Click="OnOpenVideo" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Blank" Click="OnBlank" />
+              <Button Content="Stop output" Click="OnStop" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>
