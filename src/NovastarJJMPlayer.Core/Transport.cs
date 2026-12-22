@@ -216,15 +216,17 @@ public static class FrameTransport
         return [0x02, 0x00, 0x00, 0x00, 0x00, 0x01];
     }
 
-    public static string NoCardMessage(int packets, LinkStatus link)
+    public static string NoCardMessage(int replies, int rawPackets, LinkStatus link)
     {
         if (link.Found && !link.Up)
             return $"{link.Summary} Plug the cable into this adapter and the MRV416, then discover again.";
         if (KnownSpeed(link.SpeedBits) && link.SpeedBits < 1_000_000_000)
             return $"{link.Summary} The MRV416 needs a 1.0 Gbps link. Use a gigabit port or a USB gigabit adapter.";
-        if (packets == 0)
-            return $"{link.Summary} No reply came back from the receiving card. Choose the USB or laptop adapter the cable is plugged into. On an MRV416, the green light flashes every 3 seconds when the cable is not linked, and three times every half second when the cable is linked but no picture is arriving.";
-        return $"{link.Summary} The adapter received {packets} packet(s), but none were a NovaStar receiving-card reply. Choose the adapter connected to the card and try Discover again.";
+        if (replies == 0 && rawPackets == 0)
+            return $"{link.Summary} No reply came back from the receiving card. The player asked the first card on sender 0, port 0. Choose the USB or laptop adapter the cable is plugged into. On an MRV416, the green light flashes every 3 seconds when the cable is not linked, and three times every half second when the cable is linked and no picture is arriving. The MRV416 specification lists the Ethernet ports as the link to a sending card, so a card that stays silent needs that sender.";
+        if (replies == 0)
+            return $"{link.Summary} The adapter received {rawPackets} packet(s), and none were a NovaStar receiving-card reply. Choose the adapter connected to the card and try Discover again.";
+        return $"{link.Summary} The card answered {replies} time(s), but the reply did not contain the card identity. Try Discover again.";
     }
 
     public static IFrameLink Open(string iface)

@@ -32,6 +32,9 @@ public sealed class PlayerEngine : IDisposable
     private string _hardwarePattern = "";
     private string _appliedPattern = "";
     private int _appliedBrightness = -1;
+    private byte _dest = 0x00;
+    private byte _port = 0x00;
+    private ushort _writeCard = 0;
 
     public bool Connected { get; private set; }
     public bool Simulating { get; private set; }
@@ -58,6 +61,7 @@ public sealed class PlayerEngine : IDisposable
     public string LastError { get; private set; } = "";
     public IReadOnlyList<ReceiverInfo> Cards { get; private set; } = [];
     public int LastProbePackets { get; private set; }
+    public int LastRawPackets { get; private set; }
 
     public byte[] CopyFrame()
     {
@@ -121,7 +125,7 @@ public sealed class PlayerEngine : IDisposable
 
             Source = simulate ? "Practice card ready" : cards.Count > 0 ? "Card found" : "No card answered";
             if (!simulate && cards.Count == 0)
-                LastError = FrameTransport.NoCardMessage(LastProbePackets, FrameTransport.DescribeLink(iface));
+                LastError = FrameTransport.NoCardMessage(LastProbePackets, LastRawPackets, FrameTransport.DescribeLink(iface));
         }
 
         return cards;
@@ -597,50 +601,66 @@ public sealed class PlayerEngine : IDisposable
         _link = null;
     }
 
+    // A laptop cabled straight to one card is addressed the way NovaLCT's
+    // virtual controller addresses it: sender 0, port 0, card 0.
+    // Broadcast reads are only a fallback, and only after that card index.
+    internal static readonly (byte Destination, byte Port)[] ProbeTargets =
+    [
+        (0x00, 0x00),
+        (0xFF, 0x00),
+        (0x00, 0xFF),
+        (0xFF, 0xFF),
+    ];
+
+    internal IReadOnlyList<ReceiverInfo> ProbeForTest(IFrameLink link) => Probe(link);
+
     private List<ReceiverInfo> Probe(IFrameLink link)
     {
         LastProbePackets = 0;
+        LastRawPackets = 0;
         var cards = new List<ReceiverInfo>();
-        byte[] destinations = [0xFF, 0x00];
-        byte[] ports = [0xFF, 0x00];
 
-        foreach (var destination in destinations)
+        foreach (var (destination, port) in ProbeTargets)
         {
-            foreach (var port in ports)
+            var direct = destination == 0x00 && port == 0x00;
+            var first = ReadCard(link, destination, port, 0, attempts: direct ? 2 : 1, timeoutMs: direct ? 700 : 400);
+            if (first is null)
             {
-                var broadcast = Read(link, destination, port, 0xFFFF, Protocol.RegModel, 2, attempts: 1);
-                if (broadcast is null)
+                var broadcast = Read(link, destination, port, 0xFFFF, Protocol.RegModel, 2, attempts: 1, timeoutMs: 400);
+                if (broadcast is null || broadcast.Length < 2)
                     continue;
 
-                for (ushort index = 0; index < 8; index++)
-                {
-                    var card = ReadCard(link, destination, port, index);
-                    if (card is null)
-                    {
-                        if (index == 0)
-                            cards.Add(CardFromModel(0, broadcast, 0, 0));
-                        break;
-                    }
-                    cards.Add(card);
-                }
-
-                if (cards.Count > 0)
-                    return cards;
+                first = ReadCard(link, destination, port, 0, attempts: 1, timeoutMs: 400)
+                    ?? CardFromModel(0, broadcast, 0, 0);
             }
+
+            _dest = destination;
+            _port = port;
+            cards.Add(first);
+            for (ushort index = 1; index < 8; index++)
+            {
+                var next = ReadCard(link, destination, port, index, attempts: 1, timeoutMs: 300);
+                if (next is null)
+                    break;
+                cards.Add(next);
+            }
+
+            _writeCard = cards.Count == 1 ? (ushort)cards[0].Index : (ushort)0xFFFF;
+            return cards;
         }
 
         return cards;
     }
 
-    private ReceiverInfo? ReadCard(IFrameLink link, byte destination, byte port, ushort index)
+    private ReceiverInfo? ReadCard(IFrameLink link, byte destination, byte port, ushort index, int attempts, int timeoutMs)
     {
-        var model = Read(link, destination, port, index, Protocol.RegModel, 2, attempts: index == 0 ? 2 : 1);
+        var model = Read(link, destination, port, index, Protocol.RegModel, 2, attempts, timeoutMs);
         if (model is null || model.Length < 2)
             return null;
 
-        var firmware = Read(link, destination, port, index, Protocol.RegFirmware, 4, attempts: 1) ?? [];
-        var widthBytes = Read(link, destination, port, index, Protocol.RegWidth, 2, attempts: 1);
-        var heightBytes = Read(link, destination, port, index, Protocol.RegHeight, 2, attempts: 1);
+        var firmware = Read(link, destination, port, index, Protocol.RegFirmware, 4, attempts: 1, timeoutMs: 300) ?? [];
+        var widthBytes = Read(link, destination, port, index, Protocol.RegWidth, 2, attempts: 1, timeoutMs: 300);
+        var heightBytes = Read(link, destination, port, index, Protocol.RegHeight, 2, attempts: 1, timeoutMs: 300);
         var width = widthBytes is { Length: >= 2 } ? widthBytes[0] | (widthBytes[1] << 8) : 0;
         var height = heightBytes is { Length: >= 2 } ? heightBytes[0] | (heightBytes[1] << 8) : 0;
         return CardFromModel(index, model, width, height, firmware);
@@ -653,22 +673,28 @@ public sealed class PlayerEngine : IDisposable
         return new ReceiverInfo(index, modelId, version, width, height);
     }
 
-    private byte[]? Read(IFrameLink link, byte destination, byte port, ushort card, uint address, ushort length, int attempts)
+    private byte[]? Read(IFrameLink link, byte destination, byte port, ushort card, uint address, ushort length, int attempts, int timeoutMs = 350)
     {
         for (var attempt = 0; attempt < attempts; attempt++)
         {
+            Drain(link);
             var serial = NextSerial();
             var mars = Protocol.ReadRequest(serial, destination, port, card, address, length);
             link.Send(Protocol.EthernetFrame(link.SourceMac, mars));
-            var deadline = DateTime.UtcNow.AddMilliseconds(350);
+            var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTime.UtcNow < deadline)
             {
                 var packet = link.Receive(deadline - DateTime.UtcNow);
                 if (packet is null)
                     continue;
-                LastProbePackets++;
+                if (IsOwnFrame(packet, link.SourceMac))
+                    continue;
+                LastRawPackets++;
                 var reply = Protocol.ParseEthernet(packet);
-                if (reply is null || reply.Serial != serial || reply.Ack != Protocol.AckOk || reply.Address != address)
+                if (reply is null)
+                    continue;
+                LastProbePackets++;
+                if (reply.Serial != serial || reply.Ack != Protocol.AckOk || reply.Address != address)
                     continue;
                 if (reply.Data.Length >= length)
                     return reply.Data;
@@ -677,9 +703,31 @@ public sealed class PlayerEngine : IDisposable
         return null;
     }
 
+    private static void Drain(IFrameLink link)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(15);
+        while (DateTime.UtcNow < until)
+        {
+            if (link.Receive(TimeSpan.FromMilliseconds(1)) is null)
+                return;
+        }
+    }
+
+    private static bool IsOwnFrame(byte[] packet, byte[] sourceMac)
+    {
+        if (packet.Length < 12 || sourceMac.Length != 6)
+            return false;
+        for (var i = 0; i < 6; i++)
+        {
+            if (packet[6 + i] != sourceMac[i])
+                return false;
+        }
+        return true;
+    }
+
     private void WriteRegister(IFrameLink link, uint address, byte[] data)
     {
-        var mars = Protocol.WriteRequest(NextSerial(), 0xFF, 0xFF, 0xFFFF, address, data);
+        var mars = Protocol.WriteRequest(NextSerial(), _dest, _port, _writeCard, address, data);
         link.Send(Protocol.EthernetFrame(link.SourceMac, mars));
     }
 
