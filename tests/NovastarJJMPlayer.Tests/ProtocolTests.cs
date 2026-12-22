@@ -35,7 +35,7 @@ public class ProtocolTests
     [Fact]
     public void NoCardMessageNamesASlowLink()
     {
-        var message = FrameTransport.NoCardMessage(0, new LinkStatus(true, true, 100_000_000, "Ethernet 2"));
+        var message = FrameTransport.NoCardMessage(0, 0, new LinkStatus(true, true, 100_000_000, "Ethernet 2"));
         Assert.Contains("100 Mb/s", message);
         Assert.Contains("1.0 Gbps", message);
     }
@@ -43,7 +43,7 @@ public class ProtocolTests
     [Fact]
     public void NoCardMessageNamesADownAdapter()
     {
-        var message = FrameTransport.NoCardMessage(0, new LinkStatus(true, false, 0, "Ethernet 2"));
+        var message = FrameTransport.NoCardMessage(0, 0, new LinkStatus(true, false, 0, "Ethernet 2"));
         Assert.Contains("down", message);
         Assert.Contains("MRV416", message);
     }
@@ -278,6 +278,20 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void DiscoverFindsACardThatAnswersOnlyAsCardZero()
+    {
+        var link = new CardZeroLink();
+        using var engine = new PlayerEngine();
+        var cards = engine.ProbeForTest(link);
+        Assert.Single(cards);
+        Assert.Equal(0x4160, cards[0].Model);
+        Assert.Equal(256, cards[0].Width);
+        Assert.Equal(128, cards[0].Height);
+        Assert.Contains(link.Asked, item => item.Destination == 0x00 && item.Port == 0x00 && item.Card == 0);
+        Assert.DoesNotContain(link.Asked, item => item.Card == 0xFFFF);
+    }
+
+    [Fact]
     public void PracticeDiscoverUsesThePracticePanelSize()
     {
         using var engine = new PlayerEngine();
@@ -320,4 +334,70 @@ public class ProtocolTests
         for (var y = 0; y < height; y++)
             writer.Write(row);
     }
+}
+
+file sealed class CardZeroLink : IFrameLink
+{
+    private readonly Queue<byte[]> _replies = new();
+
+    public byte[] SourceMac { get; } = [0x02, 0x00, 0x00, 0x00, 0x00, 0x01];
+    public List<(byte Destination, byte Port, ushort Card)> Asked { get; } = [];
+
+    public void Send(byte[] frame)
+    {
+        if (frame.Length < 14 + Protocol.MarsHeaderSize)
+            return;
+        var mars = frame.AsSpan(14);
+        if (mars[0] != 0x55 || mars[1] != 0xAA || mars[10] != Protocol.Read)
+            return;
+
+        var destination = mars[5];
+        var port = mars[7];
+        var card = (ushort)(mars[8] | (mars[9] << 8));
+        Asked.Add((destination, port, card));
+        if (destination != 0x00 || port != 0x00 || card != 0)
+            return;
+
+        var address = (uint)(mars[12] | (mars[13] << 8) | (mars[14] << 16) | (mars[15] << 24));
+        var length = (ushort)(mars[16] | (mars[17] << 8));
+        var data = address switch
+        {
+            Protocol.RegModel => new byte[] { 0x60, 0x41 },
+            Protocol.RegFirmware => new byte[] { 0x01, 0x02, 0x03, 0x04 },
+            Protocol.RegWidth => new byte[] { 0x00, 0x01 },
+            Protocol.RegHeight => new byte[] { 0x80, 0x00 },
+            _ => new byte[length]
+        };
+        if (data.Length < length)
+            data = new byte[length];
+
+        var reply = new byte[Protocol.MarsHeaderSize + data.Length + 2];
+        reply[0] = 0xAA;
+        reply[1] = 0x55;
+        reply[3] = mars[3];
+        reply[4] = destination;
+        reply[5] = Protocol.Computer;
+        reply[6] = Protocol.DeviceReceivingCard;
+        reply[7] = port;
+        reply[8] = (byte)(card & 0xFF);
+        reply[9] = (byte)(card >> 8);
+        reply[10] = Protocol.Read;
+        reply[12] = mars[12];
+        reply[13] = mars[13];
+        reply[14] = mars[14];
+        reply[15] = mars[15];
+        reply[16] = (byte)(data.Length & 0xFF);
+        reply[17] = (byte)(data.Length >> 8);
+        data.CopyTo(reply, Protocol.MarsHeaderSize);
+        var checksum = Protocol.Checksum(reply.AsSpan(2, Protocol.MarsHeaderSize - 2 + data.Length));
+        reply[^2] = (byte)(checksum & 0xFF);
+        reply[^1] = (byte)(checksum >> 8);
+
+        var answer = Protocol.EthernetFrame([0x54, 0xB5, 0x6C, 0x00, 0x00, 0x01], reply);
+        _replies.Enqueue(answer);
+    }
+
+    public byte[]? Receive(TimeSpan timeout) => _replies.Count == 0 ? null : _replies.Dequeue();
+
+    public void Dispose() { }
 }

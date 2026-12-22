@@ -45,7 +45,7 @@ dotnet publish src/NovastarJJMPlayer/NovastarJJMPlayer.csproj -c Release -r win-
 ```
 
 1. Choose the adapter that is cabled to the card. If the cable is in a USB adapter, choose that USB adapter. The entry should say **up** and **1000 Mb/s**. Do not choose an entry whose name contains QoS, WFP, Filter, or Local Area Connection*.
-2. Press **Discover card**. The player fills in the width and height reported by the card when those values are between 1 and 512. An MRV416 loads up to 512×384 with PWM driver chips, or 384×384 with common driver chips.
+2. Press **Discover card**. The player asks the first card as sender 0, port 0, card 0, which is the address a laptop uses when it is cabled straight to the card. It fills in the width and height reported by the card when those values are between 1 and 512. An MRV416 loads up to 512×384 with PWM driver chips, or 384×384 with common driver chips. If the window says no card answered, read the red message under the preview: it names the adapter, the link speed, and whether any packet came back.
 3. Change the width and height only if the card reports the wrong size. This player does not rotate the picture. A rotated layout belongs in the file saved on the card.
 4. Press Red, Green, or Blue. On a card that answered Discover, the player asks the card to show that built-in pattern and also draws it in the preview. Bars, Grid, Fade, and Checker use the card's line and gray patterns, so the panel will not match the preview pixel for pixel.
 5. Brightness is written to the card.
